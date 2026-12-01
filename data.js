@@ -79,7 +79,7 @@ function distTxt(m) { return m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)
 
 /* ---------- ÖRNEK VERİ (uydurma) ----------
    Binalar, adlar ve değerler gerçek değildir. Haritadaki gerçek yapılarla ilgisi yoktur. */
-const ORNEK_MERKEZ = { lat: 38.4615, lon: 27.2165 };
+const ORNEK_MERKEZ = { lat: 38.6191, lon: 27.4289 };
 function ornekVeri() {
   const R = rng(20261024), pts = [], clamp = (v, a, z) => Math.max(a, Math.min(z, v));
   let guard = 0;
