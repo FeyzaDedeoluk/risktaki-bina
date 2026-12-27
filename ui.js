@@ -459,6 +459,43 @@ $('phFile').addEventListener('change', e => {
   img.src = url;
 });
 
+/* ---- video: kareler taranır, en çok hasar görülen kare normal fotoğraf akışına verilir ---- */
+$('phVid').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const note = $('phNote'); $('phOut').innerHTML = ''; ph = null; phRaw = null; phSel = null; phImg = null;
+  note.className = 'ph-note'; note.textContent = 'Video okunuyor…';
+  const url = URL.createObjectURL(f), v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+  const bekle = (olay, ms = 5000) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('VIDEO')), ms); v[olay] = () => { clearTimeout(t); ok(); }; });
+  try {
+    await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error('VIDEO')); });
+    const dur = v.duration;
+    if (!isFinite(dur) || dur <= 0 || !v.videoWidth) throw new Error('VIDEO');
+    const N = Math.min(12, Math.max(3, Math.round(dur * 2))), sc = Math.min(1, 900 / Math.max(v.videoWidth, v.videoHeight));
+    const conf = +$('phConf').value; let best = null, bulunan = 0;
+    for (let i = 0; i < N; i++) {
+      note.textContent = `Video kareleri taranıyor… ${i + 1}/${N}`;
+      const s = bekle('onseeked'); v.currentTime = Math.min(Math.max(0, dur - 0.05), dur * (i + 0.5) / N); await s;
+      const cv = document.createElement('canvas'); cv.width = Math.round(v.videoWidth * sc); cv.height = Math.round(v.videoHeight * sc);
+      cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+      const res = await aiTespit(cv, 0.1);
+      const o = tespitOzeti({ boxes: res.boxes.filter(b => b.score >= sinifEsik(conf, b.cls)), w: res.w, h: res.h });
+      if (o.n > 0) bulunan++;
+      if (!best || o.cov > best.cov) best = { cv, cov: o.cov };
+    }
+    const img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('VIDEO')); img.src = best.cv.toDataURL('image/jpeg', 0.92); });
+    const cv = $('phCanvas'); phSc = 1; cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    phImg = img; cv.hidden = false; $('phBtns').hidden = false; phDraw();
+    await phAnaliz();
+    const ozet = bulunan ? `Videodan ${N} kare tarandı, ${bulunan} karede hasar bulundu. En çok hasar görülen kare gösteriliyor.` : `Videodan ${N} kare tarandı, hiçbirinde hasar bulunamadı.`;
+    note.textContent = ozet + ' ' + note.textContent;
+  } catch (err) {
+    note.className = 'ph-err';
+    note.textContent = err.message === 'VIDEO' ? 'Bu video açılamadı. Başka bir video veya MP4 dene.' : 'Video analiz edilemedi: ' + err.message;
+  } finally { URL.revokeObjectURL(url); }
+});
+
 /* ---- rapor ---- */
 let rep = null;
 async function raporAc(b) {
